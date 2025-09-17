@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <title>阿泰爾楓之谷 換算器</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; background: #f9f9f9; }
+    h1 { color: #333; }
+    section { background: #fff; border-radius: 8px; padding: 15px; margin-bottom: 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+    label { display: block; margin: 8px 0; }
+    input, select { padding: 6px; margin-top: 4px; width: 200px; }
+    .result { margin-top: 10px; font-weight: bold; color: #444; }
+    table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+    th { background: #f0f0f0; }
+  </style>
+</head>
+<body>
+  <h1>阿泰爾楓之谷 換算 & 比價器</h1>
+
+  <!-- A 區：基礎匯率 -->
+  <section>
+    <h2>A 區：設定基礎匯率</h2>
+    <label>
+      1 雪花 = 
+      <input type="number" id="maple_per_snowflake" value="100000" step="1000">
+      楓幣
+    </label>
+    <label>
+      1 背包 = 
+      <input type="number" id="snowflakes_per_bag" value="9.1666667" step="0.0001">
+      雪花
+    </label>
+    <label>
+      1 突襲卷 = 
+      <input type="number" id="snowflakes_per_raid" value="1" step="0.0001">
+      雪花
+    </label>
+  </section>
+
+  <!-- B 區：換算器 -->
+  <section>
+    <h2>B 區：單位換算</h2>
+    <label>
+      數量：
+      <input type="number" id="input_amount" value="1" step="0.01">
+    </label>
+    <label>
+      單位：
+      <select id="input_unit">
+        <option value="雪花">雪花</option>
+        <option value="背包">背包</option>
+        <option value="突襲卷">突襲卷</option>
+      </select>
+    </label>
+    <div id="conversion_results" class="result"></div>
+  </section>
+
+  <!-- C 區：比價器 -->
+  <section>
+    <h2>C 區：買賣比價</h2>
+    <label>
+      道具數量：
+      <input type="number" id="c_item_amount" value="1" step="0.01">
+    </label>
+    <label>
+      道具單位：
+      <select id="c_item_unit">
+        <option value="雪花">雪花</option>
+        <option value="背包">背包</option>
+        <option value="突襲卷">突襲卷</option>
+      </select>
+    </label>
+    <label>
+      玩家報價（楓幣）：
+      <input type="number" id="c_player_price" value="0" step="1000">
+    </label>
+    <div id="compare_result" class="result"></div>
+  </section>
+
+<script>
+function readRates() {
+  const maplePerSnowflake = parseFloat(document.getElementById('maple_per_snowflake').value) || 0;
+  const snowflakesPerBag = parseFloat(document.getElementById('snowflakes_per_bag').value) || 0;
+  const snowflakesPerRaid = parseFloat(document.getElementById('snowflakes_per_raid').value) || 0;
+  return {
+    maplePerSnowflake,
+    snowflakesPerUnit: {
+      '雪花': 1,
+      '背包': snowflakesPerBag,
+      '突襲卷': snowflakesPerRaid
+    }
+  };
+}
+
+function convertUnits(amount, fromUnit, toUnit, rates) {
+  const fromInSnow = amount * (rates.snowflakesPerUnit[fromUnit] || 0);
+  const toInSnow = rates.snowflakesPerUnit[toUnit] || 0;
+  if (toInSnow === 0) return 0;
+  return fromInSnow / toInSnow;
+}
+
+function snowflakeToMaple(snowflakes, rates) {
+  return snowflakes * rates.maplePerSnowflake;
+}
+
+function updateConversion() {
+  const rates = readRates();
+  const amount = parseFloat(document.getElementById('input_amount').value) || 0;
+  const fromUnit = document.getElementById('input_unit').value;
+
+  let html = "<table><tr><th>單位</th><th>數值</th></tr>";
+  for (const u in rates.snowflakesPerUnit) {
+    const converted = convertUnits(amount, fromUnit, u, rates);
+    html += `<tr><td>${u}</td><td>${converted.toFixed(6)}</td></tr>`;
+  }
+  const snow = convertUnits(amount, fromUnit, '雪花', rates);
+  const maple = snowflakeToMaple(snow, rates);
+  html += `<tr><td>楓幣</td><td>${maple.toLocaleString()}</td></tr>`;
+  html += "</table>";
+  document.getElementById('conversion_results').innerHTML = html;
+}
+
+function comparePrice() {
+  const rates = readRates();
+  const amount = parseFloat(document.getElementById('c_item_amount').value) || 0;
+  const unit = document.getElementById('c_item_unit').value;
+  const playerPrice = parseFloat(document.getElementById('c_player_price').value) || 0;
+
+  const snow = convertUnits(amount, unit, '雪花', rates);
+  const fairPrice = snowflakeToMaple(snow, rates);
+  const diff = playerPrice - fairPrice;
+  const percent = (diff / fairPrice) * 100;
+
+  let result = `公允價格：約 ${fairPrice.toLocaleString()} 楓幣<br>`;
+  result += `玩家報價：${playerPrice.toLocaleString()} 楓幣<br>`;
+  result += `差額：${diff.toLocaleString()} 楓幣 (${percent.toFixed(2)}%)`;
+  document.getElementById('compare_result').innerHTML = result;
+}
+
+// 自動更新
+document.querySelectorAll('input, select').forEach(el => {
+  el.addEventListener('input', () => {
+    updateConversion();
+    comparePrice();
+  });
+});
+
+// 初始呼叫
+updateConversion();
+comparePrice();
+</script>
+</body>
+</html>
